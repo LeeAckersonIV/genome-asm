@@ -234,37 +234,57 @@ FILT_ONT_MAT="${FILT_OUT}/ont.maternal"
 # ----------------------------------------------------------------------------------------------- #
 
 
-# Filter HiFi Data (Length + QV)
+# Filter HiFi Data (Length + QV + SMRTbell Adapter Removal)
 # ----------------------------------------------------------------------------------------------- #
 micromamba activate nanopack
 
 ## Terminal HiFi
 readarray -t hifi_term_files < <(find -L "${PROJECT_ROOT}/data/hifi.terminal" -type f \( -name "*.fastq.gz" -o -name "*.fq.gz" \))
 if [[ ${#hifi_term_files[@]} -gt 0 ]]; then
-    echo "Filtering terminal HiFi: ${HIFI_TERM_TAG} (MinLen: ${HIFI_LENGTH}, MinQV: ${HIFI_QV})"
+    echo "Filtering terminal HiFi: ${HIFI_TERM_TAG} (MinLen: ${HIFI_LENGTH}, MinQV: ${HIFI_QV}, + SMRTbell cutadapt)"
     mkdir -p "${FILT_HIFI_TERM}"
     out_file="${FILT_HIFI_TERM}/${HIFI_TERM_TAG}_clean_qv${HIFI_QV}_min${HIFI_LENGTH}.fastq.gz"
-    echo "+ pigz -dc -p 4 ${hifi_term_files[*]} | chopper -t 12 -q \"$HIFI_QV\" --minlength \"$HIFI_LENGTH\" | pigz -p 8 -1 > \"$out_file\""
+    cutadapt_log="${QC_OUT}/${HIFI_TERM_TAG}_hifi_term_cutadapt.log"
+
+    echo "+ pigz -dc -p 4 ${hifi_term_files[*]} | chopper -t 8 -q \"$HIFI_QV\" --minlength \"$HIFI_LENGTH\" | ${CUTADAPT_SOFTWARE%/}/cutadapt -b \"AAAAAAAAAAAAAAAAAATTAACGGAGGAGGAGGA;min_overlap=35\" -b \"ATCTCTCTCTTTTCCTCCTCCTCCGTTGTTGTTGTTGAGAGAGAT;min_overlap=45\" --discard-trimmed --revcomp -e 0.05 -j 8 - 2> \"$cutadapt_log\" | pigz -p 4 -1 > \"$out_file\""
     pigz -dc -p 4 "${hifi_term_files[@]}" | \
-        chopper -t 12 -q "$HIFI_QV" --minlength "$HIFI_LENGTH" | \
-        pigz -p 8 -1 > "$out_file"
+        chopper -t 8 -q "$HIFI_QV" --minlength "$HIFI_LENGTH" | \
+        "${CUTADAPT_SOFTWARE%/}/cutadapt" \
+            -b "AAAAAAAAAAAAAAAAAATTAACGGAGGAGGAGGA;min_overlap=35" \
+            -b "ATCTCTCTCTTTTCCTCCTCCTCCGTTGTTGTTGTTGAGAGAGAT;min_overlap=45" \
+            --discard-trimmed \
+            --revcomp \
+            -e 0.05 \
+            -j 8 \
+            - 2> "$cutadapt_log" | \
+        pigz -p 4 -1 > "$out_file"
 fi
 
 ## Maternal HiFi
 if [[ "$ThreeGenMode" == "YES" && "$HIFI_MAT" != "NA" ]]; then
     readarray -t hifi_mat_files < <(find -L "${PROJECT_ROOT}/data/hifi.maternal" -type f \( -name "*.fastq.gz" -o -name "*.fq.gz" \))
     if [[ ${#hifi_mat_files[@]} -gt 0 ]]; then
-        echo "Filtering maternal HiFi: ${HIFI_MAT_TAG} (MinLen: ${HIFI_LENGTH}, MinQV: ${HIFI_QV})"
+        echo "Filtering maternal HiFi: ${HIFI_MAT_TAG} (MinLen: ${HIFI_LENGTH}, MinQV: ${HIFI_QV}, + SMRTbell cutadapt)"
         mkdir -p "${FILT_HIFI_MAT}"
         out_file="${FILT_HIFI_MAT}/${HIFI_MAT_TAG}_clean_qv${HIFI_QV}_min${HIFI_LENGTH}.fastq.gz"
-        echo "+ pigz -dc -p 4 ${hifi_mat_files[*]} | chopper -t 12 -q \"$HIFI_QV\" --minlength \"$HIFI_LENGTH\" | pigz -p 8 -1 > \"$out_file\""
+        cutadapt_log="${QC_OUT}/${HIFI_MAT_TAG}_hifi_mat_cutadapt.log"
+
+        echo "+ pigz -dc -p 4 ${hifi_mat_files[*]} | chopper -t 8 -q \"$HIFI_QV\" --minlength \"$HIFI_LENGTH\" | ${CUTADAPT_SOFTWARE%/}/cutadapt -b \"AAAAAAAAAAAAAAAAAATTAACGGAGGAGGAGGA;min_overlap=35\" -b \"ATCTCTCTCTTTTCCTCCTCCTCCGTTGTTGTTGTTGAGAGAGAT;min_overlap=45\" --discard-trimmed --revcomp -e 0.05 -j 8 - 2> \"$cutadapt_log\" | pigz -p 4 -1 > \"$out_file\""
         pigz -dc -p 4 "${hifi_mat_files[@]}" | \
-            chopper -t 12 -q "$HIFI_QV" --minlength "$HIFI_LENGTH" | \
-            pigz -p 8 -1 > "$out_file"
+            chopper -t 8 -q "$HIFI_QV" --minlength "$HIFI_LENGTH" | \
+            "${CUTADAPT_SOFTWARE%/}/cutadapt" \
+                -b "AAAAAAAAAAAAAAAAAATTAACGGAGGAGGAGGA;min_overlap=35" \
+                -b "ATCTCTCTCTTTTCCTCCTCCTCCGTTGTTGTTGTTGAGAGAGAT;min_overlap=45" \
+                --discard-trimmed \
+                --revcomp \
+                -e 0.05 \
+                -j 8 \
+                - 2> "$cutadapt_log" | \
+            pigz -p 4 -1 > "$out_file"
     fi
 fi
 
-micromamba deactivate 
+micromamba deactivate
 # ----------------------------------------------------------------------------------------------- #
 
 
